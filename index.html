@@ -1,0 +1,134 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Fabric Calc</title>
+    
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-title" content="FabricCalc">
+    
+    <style>
+        :root { --primary: #2a9d8f; --secondary: #264653; --danger: #e76f51; --bg: #f4f1de; }
+        body { font-family: -apple-system, sans-serif; display: flex; justify-content: center; padding: 20px; background-color: var(--bg); margin: 0; }
+        .card { background: white; padding: 30px; border-radius: 20px; box-shadow: 0 10px 25px rgba(0,0,0,0.1); width: 100%; max-width: 450px; margin-top: 20px;}
+        h2 { margin: 0 0 20px 0; color: var(--secondary); text-align: center; }
+        .input-group { margin-bottom: 15px; }
+        label { display: block; font-size: 1rem; font-weight: 600; margin-bottom: 8px; color: var(--secondary); }
+        input { 
+            width: 100%; padding: 18px; font-size: 1.4rem; border: 2px solid #e9edc9; 
+            border-radius: 12px; box-sizing: border-box; background: #fefae0; outline: none;
+        }
+        input:focus { border-color: var(--primary); background: #fff; }
+        .row { display: flex; gap: 15px; }
+        .row .input-group { flex: 1; }
+        .button-stack { margin-top: 20px; display: flex; flex-direction: column; gap: 12px; }
+        .btn-submit {
+            width: 100%; padding: 20px; background-color: var(--primary); color: white; border: none;
+            border-radius: 12px; font-size: 1.3rem; font-weight: bold; text-transform: uppercase;
+            cursor: pointer; box-shadow: 0 5px 0 #21867a; -webkit-tap-highlight-color: transparent;
+        }
+        .btn-submit:active { transform: translateY(3px); box-shadow: 0 2px 0 #21867a; }
+        .btn-clear { width: 100%; padding: 15px; background: #eee; border: none; border-radius: 12px; color: #666; font-weight: 600; cursor: pointer; }
+        .results { margin-top: 25px; padding: 20px; background: #f8f9fa; border-radius: 15px; border: 2px solid #eee; }
+        .result-item { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; }
+        .total-value { font-weight: 700; font-size: 1.3rem; color: var(--secondary); }
+        .sale-price-row { color: var(--danger); border-top: 1px solid #eee; padding-top: 10px; margin-top: 10px; }
+        .sale-value { font-size: 2rem; font-weight: 800; }
+    </style>
+</head>
+<body>
+
+<div class="card">
+    <h2>Fabric Calculator</h2>
+    
+    <div class="input-group">
+        <label>Price per Yard ($)</label>
+        <input type="text" id="pricePerYard" placeholder="0.00" inputmode="decimal" pattern="[0-9]*" oninput="cleanInput(this, true)">
+    </div>
+
+    <div class="row">
+        <div class="input-group">
+            <label>Yards</label>
+            <input type="text" id="yards" placeholder="0" inputmode="numeric" pattern="[0-9]*" oninput="cleanInput(this, false)">
+        </div>
+        <div class="input-group">
+            <label>Inches</label>
+            <input type="text" id="inches" placeholder="0" inputmode="numeric" pattern="[0-9]*" oninput="cleanInput(this, false)">
+        </div>
+    </div>
+
+    <div class="input-group">
+        <label>Sale Discount (%)</label>
+        <input type="text" id="discount" placeholder="0" inputmode="numeric" pattern="[0-9]*" oninput="cleanInput(this, false)">
+    </div>
+
+    <div class="button-stack">
+        <button class="btn-submit" onclick="calculate()">Calculate Price</button>
+        <button class="btn-clear" onclick="clearFields()">Clear All</button>
+    </div>
+
+    <div class="results">
+        <div class="result-item">
+            <span>Regular Price:</span>
+            <span class="total-value" id="totalDisplay">$0.00</span>
+        </div>
+        <div class="result-item sale-price-row">
+            <span style="color: var(--danger);">Sale Price:</span>
+            <span class="sale-value" id="saleDisplay">$0.00</span>
+        </div>
+    </div>
+</div>
+
+<script>
+    // Logic for calculation
+    function calculate() {
+        const price = parseFloat(document.getElementById('pricePerYard').value) || 0;
+        const yards = parseFloat(document.getElementById('yards').value) || 0;
+        const inches = parseFloat(document.getElementById('inches').value) || 0;
+        const discountPercent = parseFloat(document.getElementById('discount').value) || 0;
+
+        const totalYards = yards + (inches / 36);
+        const totalCost = totalYards * price;
+        const salePrice = totalCost - (totalCost * (discountPercent / 100));
+
+        const formatter = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' });
+        document.getElementById('totalDisplay').innerText = formatter.format(totalCost);
+        document.getElementById('saleDisplay').innerText = formatter.format(salePrice);
+    }
+
+    // Input cleaning to force numeric behavior
+    function cleanInput(el, allowDecimal) {
+        if (allowDecimal) {
+            el.value = el.value.replace(/[^0-9.]/g, '');
+        } else {
+            el.value = el.value.replace(/[^0-9]/g, '');
+        }
+    }
+
+    function clearFields() {
+        document.querySelectorAll('input').forEach(input => input.value = '');
+        document.getElementById('totalDisplay').innerText = '$0.00';
+        document.getElementById('saleDisplay').innerText = '$0.00';
+    }
+
+    // SERVICE WORKER: This makes it work offline
+    if ('serviceWorker' in navigator) {
+        const swCode = `
+            const CACHE_NAME = 'fabric-calc-v1';
+            const urlsToCache = [window.location.href];
+            self.addEventListener('install', (event) => {
+                event.waitUntil(caches.open(CACHE_NAME).then((cache) => cache.addAll(urlsToCache)));
+            });
+            self.addEventListener('fetch', (event) => {
+                event.respondWith(caches.match(event.request).then((response) => response || fetch(event.request)));
+            });
+        `;
+        const blob = new Blob([swCode], {type: 'text/javascript'});
+        navigator.serviceWorker.register(URL.createObjectURL(blob));
+    }
+</script>
+
+</body>
+</html>
